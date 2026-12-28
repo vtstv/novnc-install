@@ -1,0 +1,5 @@
+dist/
+*.env
+!config.env.example
+*.log
+.DS_Store

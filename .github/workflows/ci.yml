@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build single-file installer
+        run: |
+          chmod +x scripts/build.sh
+          ./scripts/build.sh
+          ./scripts/build.sh --check
+
+      - name: Smoke test launcher and standalone bundle
+        run: |
+          chmod +x novnc-install.sh
+          bash -n novnc-install.sh
+          ./novnc-install.sh --version
+          ./novnc-install.sh --help >/dev/null
+          ./novnc-install.sh --install --preset minimal-vps --dry-run --output json | python3 -m json.tool >/dev/null
+          ./dist/novnc-install.sh --version
+          ./dist/novnc-install.sh --help >/dev/null
+          ./dist/novnc-install.sh --install --preset minimal-vps --dry-run --output json | python3 -m json.tool >/dev/null
+          ./dist/novnc-install.sh --install --preset dev-box --dry-run --output json | python3 -m json.tool >/dev/null
+          ./dist/novnc-install.sh --install --preset secure-public --domain vnc.example.com --dry-run --output json | python3 -m json.tool >/dev/null
+          ./dist/novnc-install.sh --install --preset docker --dry-run --output json | python3 -m json.tool >/dev/null
+
+      - name: ShellCheck (errors only)
+        run: |
+          shellcheck -S error novnc-install.sh scripts/build.sh dist/novnc-install.sh

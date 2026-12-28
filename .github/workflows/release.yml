@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify tag matches SCRIPT_VERSION
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          SCRIPT_VER="$(sed -n 's/^SCRIPT_VERSION="\([^"]*\)"/\1/p' src/00-defaults.sh | head -n 1)"
+          if [[ "$TAG_VER" != "$SCRIPT_VER" ]]; then
+            echo "Error: tag v${TAG_VER} does not match SCRIPT_VERSION=${SCRIPT_VER} in src/00-defaults.sh" >&2
+            exit 1
+          fi
+          echo "Verified version: v${SCRIPT_VER}"
+
+      - name: Build release bundle
+        run: |
+          chmod +x scripts/build.sh
+          ./scripts/build.sh
+          ./dist/novnc-install.sh --version
+          cat dist/novnc-install.sh.sha256
+
+      - name: ShellCheck (errors only)
+        run: |
+          shellcheck -S error scripts/build.sh dist/novnc-install.sh
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/novnc-install.sh \
+            dist/novnc-install.sh.sha256 \
+            --title "novnc-install $GITHUB_REF_NAME" \
+            --generate-notes
